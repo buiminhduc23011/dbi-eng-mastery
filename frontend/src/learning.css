@@ -190,3 +190,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media (max-width: 1200px) { .page-layout.with-guide { grid-template-columns: minmax(0,1fr) 230px; gap: 20px; } .guide-steps,.guide-tip { padding: 18px; } .voice-studio { grid-template-columns: 1fr; } }
 @media (max-width: 1000px) { .page-layout.with-guide { grid-template-columns: 1fr; } .practice-guide { grid-template-columns: 1fr 1fr; margin-top: 24px; } .guide-keys,.guide-back { align-self: start; } .translator-workbench { grid-template-columns: 1fr; } .translation-input { position: static; } }
 @media (max-width: 760px) { .workspace-header { background: var(--surface); } .workspace-content { padding: 24px 16px 128px; scroll-padding-bottom: 128px; } .tool-heading { padding-bottom: 20px; margin-bottom: 20px; } .tool-heading h1 { font-size: 28px; } .tool-heading .eyebrow { font-size: 9px; } .practice-guide { grid-template-columns: 1fr; } .guide-steps { display: none; } .guide-keys { display: none; } .typing-canvas { min-height: 370px; } .typing-prompt { padding: 24px 0 16px; } .typing-canvas input { font-size: 16px; } .practice-toolbar { gap: 12px; } .practice-toolbar > div { width: 100%; } .practice-toolbar select { width: 100%; } .pathway-grid { grid-template-columns: 1fr; gap: 16px; } .daily-card { padding: 22px; } .daily-body p:last-child { font-size: 12px; } .daily-label { font-size: 10px; } .phrase-note { flex-basis: 130px; padding: 16px; } .phrase-note strong { font-size: 19px; } .daily-bottom > span { font-size: 11px; } .lesson-session .study-surface { padding: 24px 18px; } .translation-input,.translation-empty { padding: 22px; } .settings-workbench > .bg-white { padding: 22px; } .settings-workbench > button:last-child { width: 100%; } .voice-studio > div:first-child { min-height: 310px; } .cards-workbench > div:first-child { align-items: flex-start; } }
+
+/* TOEIC practice: keep the exercise and progress visible together. */
+.page-toeic .tool-heading { padding-bottom: 10px; margin-bottom: 14px; }
+.page-toeic .tool-heading h1 { font-size: 28px; margin-top: 4px; }
+.page-toeic .tool-heading .eyebrow { display: none; }
+.toeic-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
+.toeic-practice, .toeic-stats { padding: 22px; }
+.toeic-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.toeic-tabs .quiet-button { border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; }
+.toeic-tabs .quiet-button[aria-pressed="true"] { background: #315efb; border-color: #315efb; color: white; }
+.toeic-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.toeic-option { text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); color: var(--ink); }
+.toeic-option:not(:disabled):hover { border-color: #315efb; background: var(--surface-soft); }
+.toeic-option.correct { border-color: #16a34a; background: #dcfce7; color: #14532d; }
+.toeic-option.incorrect { border-color: #e11d48; background: #ffe4e6; color: #881337; }
+.toeic-feedback { border-radius: 10px; padding: 12px 14px; background: var(--surface-soft); }
+.toeic-stats { font-size: 13px; }
+.toeic-links { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 900px) { .toeic-layout { grid-template-columns: 1fr; } .toeic-practice, .toeic-stats { padding: 16px; } }
+@media (max-width: 540px) { .toeic-options { grid-template-columns: 1fr; } .toeic-option { padding: 10px 12px; } }

@@ -3,6 +3,7 @@ import { BookOpen, LayoutDashboard, Layers, PenLine, Mic, Languages, Library, Ke
 import { api, type Dashboard } from './lib/api';
 import Learn from './pages/Learn';
 import PracticeGuide from './components/PracticeGuide';
+const Toeic = lazy(() => import('./pages/Toeic'));
 const DashboardPage = lazy(() => import('./pages/Dashboard'));
 const Review = lazy(() => import('./pages/Review'));
 const Drills = lazy(() => import('./pages/Drills'));
@@ -12,9 +13,10 @@ const Translator = lazy(() => import('./pages/Translator'));
 const Cards = lazy(() => import('./pages/Cards'));
 const Settings = lazy(() => import('./pages/Settings'));
 
-export type TabId = 'learn' | 'dashboard' | 'review' | 'typing' | 'drills' | 'shadowing' | 'translator' | 'cards' | 'settings';
+export type TabId = 'learn' | 'toeic' | 'dashboard' | 'review' | 'typing' | 'drills' | 'shadowing' | 'translator' | 'cards' | 'settings';
 const tabs = [
   { id: 'learn' as const, label: 'Học hôm nay', icon: BookOpen, section: 'HỌC MỖI NGÀY' },
+  { id: 'toeic' as const, label: 'Luyện TOEIC', icon: BookOpen },
   { id: 'review' as const, label: 'Ôn tập từ vựng', icon: Layers },
   { id: 'drills' as const, label: 'Luyện câu', icon: PenLine },
   { id: 'typing' as const, label: 'Gõ từ & ghi nhớ', icon: Keyboard },
@@ -88,6 +90,7 @@ export default function App() {
         <div className={['typing', 'review', 'drills', 'settings'].includes(tab) ? 'page-layout with-guide' : 'page-layout'}><div className="page-primary">
         <Suspense fallback={<div className="study-surface loading-panel" role="status">Đang mở góc học của bạn…</div>}>
           {tab === 'learn' && <Learn go={go} onComplete={refreshDashboard} />}
+          {tab === 'toeic' && <Toeic />}
           {tab === 'dashboard' && <DashboardPage go={go} onRefresh={refreshDashboard} onStudyLeech={goReviewLeeches} />}
           {tab === 'review' && <Review key={reviewKey} deck={reviewDeck} startId={reviewStartId} reloadKey={reviewKey} onSessionComplete={refreshDashboard} />}
           {tab === 'typing' && <Typing onWordMastered={refreshDashboard} />}

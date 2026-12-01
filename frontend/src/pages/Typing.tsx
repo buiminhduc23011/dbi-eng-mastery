@@ -45,6 +45,10 @@ export default function Typing({ onWordMastered }: Props) {
   const [categories, setCategories] = useState<string[]>([]);
   const [card, setCard] = useState<VocabCard | null>(null);
   const [input, setInput] = useState('');
+  const [reverse, setReverse] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const nextReverse = useRef(false);
+  const reverseRetry = useRef<number[]>([]);
   const [result, setResult] = useState<TypingResult | null>(null);
   const [empty, setEmpty] = useState('');
   const [loading, setLoading] = useState(false);
@@ -73,6 +77,7 @@ export default function Typing({ onWordMastered }: Props) {
   // Đổi chủ đề / chế độ thì bỏ hàng chờ để không hỏi lại thẻ ngoài bộ lọc.
   const clearDelayed = () => {
     delayedRef.current = [];
+    reverseRetry.current = [];
     setPendingCount(0);
   };
 
@@ -97,8 +102,20 @@ export default function Typing({ onWordMastered }: Props) {
     setSubmitError('');
     setLoading(true);
     setEmpty('');
+    setRevealed(false);
+    const direction = reverseRetry.current.length > 0 || nextReverse.current;
+    setReverse(direction);
+    nextReverse.current = !direction;
     try {
       const delayed = delayedRef.current;
+      if (direction && reverseRetry.current.length) {
+        const id = reverseRetry.current.shift()!;
+        const r = await api.get<VocabCard>(`/cards/${id}`);
+        setCard(r.data);
+        setInput('');
+        setResult(null);
+        return;
+      }
 
       // 1) Tới lượt một từ đã gõ sai từ vài thẻ trước → hỏi lại đúng thẻ đó.
       const readyIndex = delayed.findIndex((d) => d.remaining <= 0);
@@ -163,6 +180,7 @@ export default function Typing({ onWordMastered }: Props) {
 
   const check = async () => {
     if (!card || !input.trim() || result || submittingRef.current) return;
+    if (reverse) { setRevealed(true); if (autoSpeak) speak(card.term); return; }
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError('');
@@ -394,10 +412,10 @@ export default function Typing({ onWordMastered }: Props) {
           {/* Word Prompt */}
           <div className="typing-prompt text-center">
             <div className="text-2xl sm:text-3xl landscape-sm:text-xl font-extrabold text-slate-900 dark:text-white">
-              {result && !result.passed ? result.meaningVi : card.meaningVi}
+              {reverse ? card.term : result && !result.passed ? result.meaningVi : card.meaningVi}
             </div>
 
-            {card.clozeHint && (
+            {!reverse && card.clozeHint && (
               <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-medium">
                 💡 {card.clozeHint}
               </div>
@@ -412,7 +430,18 @@ export default function Typing({ onWordMastered }: Props) {
           </div>
 
           {/* Input & Check */}
-          {!result ? (
+          {reverse && revealed ? (
+            <div className="mt-6 space-y-3 rounded-2xl bg-indigo-50 p-5 dark:bg-slate-800">
+              <p>??p ?n c?a b?n: <b>{input}</b></p>
+              <p>Ngh?a tham kh?o: <b>{card.meaningVi}</b></p>
+              <p className="text-sm">B?n di?n ??t kh?c nh?ng ??ng ?? H?y t? ??nh gi? c?u tr? l?i.</p>
+              <div className="flex gap-2">
+                <button className="flex-1 rounded-xl bg-rose-600 p-3 text-white" onClick={() => { reverseRetry.current.push(card.id); void loadNext(category, mode); }}>Ch?a nh? ? ?n l?i</button>
+                <button className="flex-1 rounded-xl bg-emerald-600 p-3 text-white" onClick={() => void loadNext(category, mode)}>??ng ? ? ti?p t?c</button>
+              </div>
+              <p className="text-xs">L??t n?y kh?ng thay ??i c?p ?? g? ti?ng Anh.</p>
+            </div>
+          ) : !result ? (
             <div className="mt-6 landscape-sm:mt-3 space-y-3 landscape-sm:space-y-2">
               <input
                 ref={inputRef}
