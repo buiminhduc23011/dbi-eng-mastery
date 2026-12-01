@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { practiceExams } from '../src/data/toeic-exams.ts';
 
 test('reading sets have distinct questions, valid choices and explanations', () => {
-  assert.equal(practiceExams.length, 6);
+  assert.equal(practiceExams.length, 10);
   const prompts = new Set();
   for (const exam of practiceExams) {
     assert.equal(exam.questions.length, 10);

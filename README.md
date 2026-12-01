@@ -14,6 +14,11 @@ Gemini AI is strictly **on-demand** (manual buttons only) to minimize API quota 
 - Foundation completion is stored server-side in dedicated `Learning.v1.lesson.*` settings, with no database schema changes. One completion per lesson per UTC day is credited; retries do not inflate activity. A poor independent-recall result returns tomorrow; successful repeat sessions space to 1/3/7/14 days. Existing card schedules are untouched.
 - A lesson is saved when **Lưu & hoàn thành buổi học** succeeds, not after each step. Leaving an unfinished lesson warns first. Microphone recognition is optional and depends on browser permissions/support; it is not a pronunciation score.
 
+### TOEIC practice
+
+- **Luyện TOEIC:** 125 original questions covering Parts 1–7, 10 short reading sets (100 questions), and 34 dictation sentences. Each question has a Vietnamese explanation and translation, and per-part results are stored in the browser.
+- The page also links to trusted study resources: ETS (official TOEIC preparation), IIG Việt Nam (official test provider in Vietnam), Exam English, EnglishClub, TOEIC Training, BBC Learning English, VOA Learning English, and TED Talks. All in-app questions are written for this project and are not copied from official or commercial tests.
+
 **Data safety:** this upgrade does not reset, replace or reseed existing learner records. JSON export v2 adds study history and foundation progress without API credentials. Import is **add-missing only**: existing cards, drills, dates and lesson progress always win, including seeded records. It is not a full point-in-time restore. Before deploying, back up the actual database with a provider-appropriate consistent backup (SQLite backup API / stopped-service copy including committed WAL state, or SQL Server native backup). Keep the existing database path and volume unchanged. No production deployment is performed by the upgrade tests.
 
 Verification (Node 22.6+ and installed .NET SDK):

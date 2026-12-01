@@ -213,6 +213,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .toeic-option.incorrect { border-color: #e11d48; background: #ffe4e6; color: #881337; }
 .toeic-feedback { border-radius: 10px; padding: 12px 14px; background: var(--surface-soft); }
 .toeic-stats { font-size: 13px; }
-.toeic-links { display: flex; flex-wrap: wrap; gap: 6px; }
-@media (max-width: 900px) { .toeic-layout { grid-template-columns: 1fr; } .toeic-practice, .toeic-stats { padding: 16px; } }
+.toeic-resources { grid-column: 1 / -1; padding: 22px; }
+.toeic-resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.toeic-resource { display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .15s, background-color .15s; }
+.toeic-resource:hover { border-color: #315efb; background: var(--surface-soft); }
+.toeic-resource strong { font-size: 14px; }
+.toeic-resource > span:last-child { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.toeic-resource-badge { align-self: flex-start; border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 700; letter-spacing: .4px; background: var(--surface-soft); color: var(--muted); }
+.toeic-resource-badge.official { background: #eaf1ff; color: #1d4ed8; }
+.toeic-resource-badge.free { background: #dcfce7; color: #166534; }
+.toeic-resource-badge.listening { background: #fef3c7; color: #92400e; }
+.dark .toeic-resource-badge.official { background: #1b3359; color: #bfdbfe; }
+.dark .toeic-resource-badge.free { background: #14351f; color: #bbf7d0; }
+.dark .toeic-resource-badge.listening { background: #3b2f12; color: #fde68a; }
+@media (max-width: 900px) { .toeic-layout { grid-template-columns: 1fr; } .toeic-practice, .toeic-stats, .toeic-resources { padding: 16px; } }
 @media (max-width: 540px) { .toeic-options { grid-template-columns: 1fr; } .toeic-option { padding: 10px 12px; } }
