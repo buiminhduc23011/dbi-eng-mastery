@@ -28,7 +28,7 @@ if ($LASTEXITCODE -ne 0) { throw "Build failed!" }
 Write-Host "`n[2/3] Transferring package to $RemoteHost..." -ForegroundColor Yellow
 $distPath = Join-Path $RepoRoot 'dist-engmastery'
 $serverPath = Join-Path $distPath 'server'
-ssh -o BatchMode=yes "$RemoteHost" "rm -rf /tmp/engmastery-update && mkdir -p /tmp/engmastery-update"
+ssh -o BatchMode=yes "$RemoteHost" "chmod -R u+rwX /tmp/engmastery-update 2>/dev/null; rm -rf /tmp/engmastery-update && mkdir -p /tmp/engmastery-update"
 if ($LASTEXITCODE -ne 0) { throw "Could not clean remote staging directory!" }
 scp -r -o BatchMode=yes "$serverPath" "${RemoteHost}:/tmp/engmastery-update/"
 if ($LASTEXITCODE -ne 0) { throw "SCP transfer failed!" }
@@ -51,8 +51,11 @@ if [ ! -s /tmp/engmastery-data-backup.db ]; then echo 'DB backup is empty, abort
 # Persistent rotating backup inside data/ (survives /tmp cleanup and failed deploys).
 cp -f $RemoteDir/data/engmastery.db $RemoteDir/data/engmastery.db.bak.`$(date +%Y%m%d-%H%M%S)
 ls -t $RemoteDir/data/engmastery.db.bak.* 2>/dev/null | tail -n +4 | xargs -r rm -f
-rm -rf $RemoteDir/server
-mv /tmp/engmastery-update/server $RemoteDir/server || { echo 'Server swap failed'; exit 1; }
+rm -rf $RemoteDir/server || { echo 'Could not remove old server directory'; exit 1; }
+# scp from Windows can leave the staged folder mode 0500, which makes a cross-folder
+# mv fail with "Permission denied"; normalise it, then copy the tree into place.
+chmod -R u+rwX /tmp/engmastery-update/server
+cp -a /tmp/engmastery-update/server $RemoteDir/server || { echo 'Server swap failed'; exit 1; }
 cp -f /tmp/engmastery-data-backup.db $RemoteDir/data/engmastery.db
 rm -f /tmp/engmastery-data-backup.db
 chmod -R u+rwX $RemoteDir
