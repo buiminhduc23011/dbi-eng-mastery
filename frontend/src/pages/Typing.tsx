@@ -432,14 +432,14 @@ export default function Typing({ onWordMastered }: Props) {
           {/* Input & Check */}
           {reverse && revealed ? (
             <div className="mt-6 space-y-3 rounded-2xl bg-indigo-50 p-5 dark:bg-slate-800">
-              <p>??p ?n c?a b?n: <b>{input}</b></p>
-              <p>Ngh?a tham kh?o: <b>{card.meaningVi}</b></p>
-              <p className="text-sm">B?n di?n ??t kh?c nh?ng ??ng ?? H?y t? ??nh gi? c?u tr? l?i.</p>
+              <p>Đáp án của bạn: <b>{input}</b></p>
+              <p>Nghĩa tham khảo: <b>{card.meaningVi}</b></p>
+              <p className="text-sm">Bạn diễn đạt khác nhưng đúng ý. Hãy tự đánh giá câu trả lời.</p>
               <div className="flex gap-2">
-                <button className="flex-1 rounded-xl bg-rose-600 p-3 text-white" onClick={() => { reverseRetry.current.push(card.id); void loadNext(category, mode); }}>Ch?a nh? ? ?n l?i</button>
-                <button className="flex-1 rounded-xl bg-emerald-600 p-3 text-white" onClick={() => void loadNext(category, mode)}>??ng ? ? ti?p t?c</button>
+                <button className="flex-1 rounded-xl bg-rose-600 p-3 text-white" onClick={() => { reverseRetry.current.push(card.id); void loadNext(category, mode); }}>Chưa nhớ · ôn lại</button>
+                <button className="flex-1 rounded-xl bg-emerald-600 p-3 text-white" onClick={() => void loadNext(category, mode)}>Đúng ý · tiếp tục</button>
               </div>
-              <p className="text-xs">L??t n?y kh?ng thay ??i c?p ?? g? ti?ng Anh.</p>
+              <p className="text-xs">Lượt này không thay đổi cấp độ gõ tiếng Anh.</p>
             </div>
           ) : !result ? (
             <div className="mt-6 landscape-sm:mt-3 space-y-3 landscape-sm:space-y-2">
