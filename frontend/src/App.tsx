@@ -15,6 +15,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 
 export type TabId = 'learn' | 'toeic' | 'dashboard' | 'review' | 'typing' | 'drills' | 'shadowing' | 'translator' | 'cards' | 'settings';
 const tabs = [
+  { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard, section: 'TỔNG QUAN' },
   { id: 'learn' as const, label: 'Học hôm nay', icon: BookOpen, section: 'HỌC MỖI NGÀY' },
   { id: 'toeic' as const, label: 'Luyện TOEIC', icon: BookOpen },
   { id: 'review' as const, label: 'Ôn tập từ vựng', icon: Layers },
@@ -23,12 +24,11 @@ const tabs = [
   { id: 'shadowing' as const, label: 'Nghe & nói', icon: Mic },
   { id: 'translator' as const, label: 'Câu của tôi', icon: Languages, section: 'GÓC CÁ NHÂN' },
   { id: 'cards' as const, label: 'Kho thẻ của tôi', icon: Library },
-  { id: 'dashboard' as const, label: 'Tiến bộ của tôi', icon: LayoutDashboard },
   { id: 'settings' as const, label: 'Cài đặt', icon: SettingsIcon },
 ];
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>('learn');
+  const [tab, setTab] = useState<TabId>('dashboard');
   const [dark, setDark] = useState(() => localStorage.getItem('em-theme') === 'dark');
   const [menu, setMenu] = useState(false);
   const [dash, setDash] = useState<Dashboard | null>(null);
@@ -74,7 +74,7 @@ export default function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
     <aside className="desktop-sidebar">
-      <button className="brand" onClick={() => go('learn')} aria-label="EngMastery — trang học"><span className="brand-mark"><BookOpen size={24} /></span><span>engmastery<small>mỗi ngày, một chút giỏi hơn.</small></span></button>
+      <button className="brand" onClick={() => go('dashboard')} aria-label="EngMastery — trang tổng quan"><span className="brand-mark"><BookOpen size={24} /></span><span>engmastery<small>mỗi ngày, một chút giỏi hơn.</small></span></button>
       {navigation}
       <div className="sidebar-note"><Leaf size={21} /><p>Không cần hoàn hảo.<br /><strong>Chỉ cần tiếp tục.</strong></p></div>
       <div className="sidebar-bottom"><span>Không gian học của bạn</span><span>v3.0</span></div>
@@ -104,6 +104,6 @@ export default function App() {
       </main>
       <footer className="workspace-footer"><span>ENGMASTERY · LEARN A LITTLE, EVERY DAY</span><span>Học vì mình. Tiến bộ theo cách của mình.</span></footer>
     </div>
-    <nav className="mobile-dock" aria-label="Truy cập nhanh">{[tabs[0], tabs[1], tabs[2], tabs[5]].map(t => <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}><t.icon size={21} /><span>{t.id === 'learn' ? 'Hôm nay' : t.id === 'review' ? 'Ôn tập' : t.label}</span></button>)}</nav>
+    <nav className="mobile-dock" aria-label="Truy cập nhanh">{([ 'dashboard', 'learn', 'toeic', 'review' ] as TabId[]).map(id => tabs.find(t => t.id === id)!).map(t => <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}><t.icon size={21} /><span>{t.id === 'dashboard' ? 'Tổng quan' : t.id === 'learn' ? 'Hôm nay' : t.id === 'review' ? 'Ôn tập' : t.label}</span></button>)}</nav>
   </div>;
 }
