@@ -452,12 +452,12 @@ export default function DashboardPage({ go, onRefresh, onStudyLeech }: Props) {
                       >
                         <Volume2 size={13} />
                       </button>
-                      <div className="min-w-0">
+                      <button className="min-w-0 text-left" onClick={(e) => { e.stopPropagation(); onStudyLeech?.(l.id); }} aria-label={`Ôn từ ${l.term}`}>
                         <div className="font-bold text-xs tracking-tight truncate text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                           {l.term}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{l.meaningVi}</div>
-                      </div>
+                      </button>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="hidden sm:inline-block text-[10px] font-bold text-indigo-600 dark:text-indigo-400 opacity-0 transition-opacity group-hover:opacity-100">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type VocabCard } from '../lib/api';
 import { speak, stopSpeak } from '../lib/speech';
+import { canUsePracticeShortcut, isPlainKey } from '../lib/keyboard';
 import {
   Volume2,
   VolumeX,
@@ -110,22 +111,26 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
   const card = queue[index];
 
   const answerRef = useRef<HTMLInputElement>(null);
+  const practiceRef = useRef<HTMLDivElement>(null);
+  const completedRef = useRef<HTMLHeadingElement>(null);
+  const ratingPending = useRef(false);
 
-  // After checking an answer, drop focus out of the textbox so 1-4 / Enter / R
-  // go to the global shortcuts instead of typing into the field.
+  // Keep focus in the exercise so rating shortcuts do not depend on the document body.
   const doCheck = () => {
     if (!answer.trim() || clozeChecked) return;
     setClozeChecked(true);
-    answerRef.current?.blur();
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    practiceRef.current?.focus();
   };
 
   // Focus the answer box whenever a fresh cloze card appears.
   useEffect(() => {
-    if (mode === 'cloze' && !clozeChecked && !loading && !done && card) {
+    if (done && !loading) completedRef.current?.focus();
+    else if (mode === 'cloze' && !clozeChecked && !loading && !done && card) {
       answerRef.current?.focus();
+    } else if (!loading && !done && card) {
+      practiceRef.current?.focus();
     }
-  }, [mode, clozeChecked, loading, done, card, index, queue]);
+  }, [mode, flipped, clozeChecked, loading, done, card, index, queue]);
 
   const load = useCallback(async (cat: string, filter: 'due' | 'leeches', focusId?: number | null) => {
     setLoading(true);
@@ -211,12 +216,16 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
       if (mode === 'cloze' && !clozeChecked) return;
 
       setRateError('');
+      if (ratingPending.current) return;
+      ratingPending.current = true;
       try {
         await api.post(`/srs/${card.id}/review`, { quality: q });
         onSessionComplete?.();
       } catch {
         setRateError('Không lưu được điểm ôn — vui lòng thử lại.');
         return;
+      } finally {
+        ratingPending.current = false;
       }
 
       if (index + 1 >= queue.length) {
@@ -244,7 +253,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (loading || done || !card || !canUsePracticeShortcut(e, practiceRef.current)) return;
       if (e.code === 'Space') {
         e.preventDefault();
         if (mode === 'flip') setFlipped((f) => !f);
@@ -264,7 +273,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [rate, card, mode, flipped, clozeChecked, suggested, speakFor]);
+  }, [rate, card, mode, flipped, clozeChecked, suggested, speakFor, loading, done]);
 
   const highlightedCloze = (c: VocabCard) => {
     const parts = c.clozeSentence.split(/(_+)/);
@@ -425,7 +434,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
           <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-3xl shadow-inner dark:bg-emerald-900/60">
             🎉
           </div>
-          <h2 className="mt-4 text-xl font-black text-emerald-800 dark:text-emerald-200">
+          <h2 ref={completedRef} tabIndex={-1} className="mt-4 text-xl font-black text-emerald-800 dark:text-emerald-200">
             Hoàn thành xuất sắc phiên ôn tập!
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm text-emerald-700/90 dark:text-emerald-300/90">
@@ -446,7 +455,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
 
       {/* Active Card Studying */}
       {!loading && !done && card && (
-        <>
+        <div ref={practiceRef} role="group" tabIndex={-1} aria-label="Ôn tập: Space lật thẻ, 1 đến 4 đánh giá, R nghe lại" className="space-y-5">
           {/* Progress Header */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -478,7 +487,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
                 }`}
               >
                 {/* Front Side */}
-                <div className="backface-hidden flex min-h-[300px] sm:min-h-[330px] landscape-sm:min-h-[150px] flex-col items-center justify-between text-center">
+                <div inert={flipped} className="backface-hidden flex min-h-[300px] sm:min-h-[330px] landscape-sm:min-h-[150px] flex-col items-center justify-between text-center">
                   <div className="flex w-full items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
@@ -532,7 +541,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
                 </div>
 
                 {/* Back Side */}
-                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-3xl bg-white p-6 landscape-sm:p-4 shadow-md dark:bg-[#111827] overflow-y-auto">
+                <div inert={!flipped} className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-3xl bg-white p-6 landscape-sm:p-4 shadow-md dark:bg-[#111827] overflow-y-auto">
                   <div className="flex w-full items-center justify-between">
                     <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
                       Đáp án & Ví dụ ngữ cảnh
@@ -619,10 +628,11 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
               <div className="mt-4 space-y-2">
                 <input
                   ref={answerRef}
+                  aria-label="Từ còn thiếu"
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !clozeChecked && answer.trim()) doCheck();
+                    if (e.key === 'Enter' && isPlainKey(e.nativeEvent) && !clozeChecked && answer.trim()) { e.preventDefault(); doCheck(); }
                   }}
                   placeholder="Gõ từ còn thiếu vào đây…"
                   className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base shadow-sm focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
@@ -711,7 +721,7 @@ export default function Review({ onSessionComplete, deck = 'due', startId = null
               })}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

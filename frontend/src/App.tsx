@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, LayoutDashboard, Layers, PenLine, Mic, Languages, Library, Keyboard, Settings as SettingsIcon, Moon, Sun, Flame, Menu, X, Leaf } from 'lucide-react';
 import { api, type Dashboard } from './lib/api';
 import Learn from './pages/Learn';
 import PracticeGuide from './components/PracticeGuide';
+import KeyboardHelp from './components/KeyboardHelp';
 const Toeic = lazy(() => import('./pages/Toeic'));
 const DashboardPage = lazy(() => import('./pages/Dashboard'));
 const Review = lazy(() => import('./pages/Review'));
@@ -35,6 +36,12 @@ export default function App() {
   const [reviewDeck, setReviewDeck] = useState<'due' | 'leeches'>('due');
   const [reviewStartId, setReviewStartId] = useState<number | null>(null);
   const [reviewKey, setReviewKey] = useState(0);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => { mainRef.current?.focus({ preventScroll: true }); }, [tab]);
+  useEffect(() => {
+    if (menu) document.querySelector<HTMLButtonElement>('#mobile-menu [aria-current="page"]')?.focus();
+  }, [menu]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -49,10 +56,15 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [refreshDashboard]);
   useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenu(false); };
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && menu && !event.isComposing) {
+        setMenu(false);
+        document.querySelector<HTMLButtonElement>('.mobile-menu-toggle')?.focus();
+      }
+    };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, []);
+  }, [menu]);
 
   const go = (id: TabId) => {
     if (!window.dispatchEvent(new Event('engmastery:navigate', { cancelable: true }))) return;
@@ -71,8 +83,11 @@ export default function App() {
     </button>
   </div>)}</nav>;
 
-  return <div className="app-shell">
-    <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+  return <div className="app-shell" onKeyDownCapture={event => {
+    // Holding an activation key must not click through several exercises.
+    if (event.repeat && ['Enter', ' '].includes(event.key) && event.target instanceof HTMLElement && event.target.closest('button, a, summary')) event.preventDefault();
+  }}>
+    <a className="skip-link" href="#main-content" onClick={() => mainRef.current?.focus()}>Bỏ qua điều hướng</a>
     <aside className="desktop-sidebar">
       <button className="brand" onClick={() => go('dashboard')} aria-label="EngMastery — trang tổng quan"><span className="brand-mark"><BookOpen size={24} /></span><span>engmastery<small>mỗi ngày, một chút giỏi hơn.</small></span></button>
       {navigation}
@@ -83,9 +98,10 @@ export default function App() {
       <header className="workspace-header">
         <div className="header-location"><button className="icon-button mobile-menu-toggle" aria-label={menu ? 'Đóng menu' : 'Mở menu'} aria-expanded={menu} aria-controls="mobile-menu" onClick={() => setMenu(v => !v)}>{menu ? <X size={22} /> : <Menu size={22} />}</button><span>Không gian học <span className="breadcrumb-divider">/</span> <strong>{current.label}</strong></span></div>
         <div className="header-actions">{dash && <span className="streak-label"><Flame size={17} /><strong>{dash.streak}</strong><span> ngày liên tiếp</span></span>}<button className="icon-button" onClick={() => setDark(v => !v)} aria-label={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button><span className="profile-mark" title="Góc học cá nhân">D</span></div>
+        <KeyboardHelp />
       </header>
       {menu && <div className="mobile-menu" id="mobile-menu">{navigation}</div>}
-      <main id="main-content" tabIndex={-1} className={`workspace-content page-${tab} ${tab === 'learn' ? '' : 'tool-content'}`} key={tab}>
+      <main ref={mainRef} id="main-content" aria-label={current.label} tabIndex={-1} className={`workspace-content page-${tab} ${tab === 'learn' ? '' : 'tool-content'}`} key={tab}>
         {tab !== 'learn' && <div className="tool-heading"><p className="eyebrow">KHÔNG GIAN HỌC CỦA BẠN</p><h1>{current.label}</h1><p>{({ review: 'Gặp lại những từ quen, nhớ thêm một chút.', drills: 'Từng câu ngắn, từng ý rõ ràng.', typing: 'Biến điều đã học thành phản xạ.', shadowing: 'Lắng nghe, nói lại. Không cần một giọng hoàn hảo.', translator: 'Bắt đầu từ điều bạn thực sự muốn nói.', cards: 'Những từ và câu bạn đang tích lũy.', dashboard: 'Nhìn lại hành trình, không so sánh với ai khác.', settings: 'Điều chỉnh để học thoải mái hơn.' } as Partial<Record<TabId, string>>)[tab]}</p></div>}
         <div className={['typing', 'review', 'drills', 'settings'].includes(tab) ? 'page-layout with-guide' : 'page-layout'}><div className="page-primary">
         <Suspense fallback={<div className="study-surface loading-panel" role="status">Đang mở góc học của bạn…</div>}>

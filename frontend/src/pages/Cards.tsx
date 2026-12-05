@@ -27,7 +27,7 @@ export default function Cards({ onCardsChanged }: Props) {
     document.body.style.overflow = 'hidden';
     dialog?.querySelector<HTMLInputElement>('input')?.focus();
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setEditing(null); }
+      if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); setEditing(null); }
       if (event.key !== 'Tab' || !dialog) return;
       const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')];
       const first = focusable[0], last = focusable[focusable.length - 1];
@@ -167,9 +167,10 @@ export default function Cards({ onCardsChanged }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
           <input
+            aria-label="Tìm kiếm từ hoặc nghĩa"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load(1)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) void load(1); }}
             placeholder="Tìm kiếm từ hoặc nghĩa…"
             className="w-full rounded-2xl border border-slate-200/80 bg-white py-2 pl-9 pr-3 text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-[#111827]"
           />
@@ -178,6 +179,7 @@ export default function Cards({ onCardsChanged }: Props) {
 
         <div className="relative">
           <select
+            aria-label="Lọc thẻ theo chủ đề"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -212,16 +214,16 @@ export default function Cards({ onCardsChanged }: Props) {
             <span className="hidden sm:inline">Xuất</span>
           </button>
 
-          <label className="flex cursor-pointer items-center gap-1 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-300">
+          <label className="file-upload flex cursor-pointer items-center gap-1 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-300">
             <Upload size={14} />
             <span className="hidden sm:inline">Nhập</span>
-            <input type="file" accept=".json" className="hidden" onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
+            <input type="file" aria-label="Nhập thẻ từ file JSON" accept=".json" className="sr-only" onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
           </label>
         </div>
       </div>
 
       {msg && (
-        <div className="rounded-2xl bg-slate-200 p-3 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200 flex items-center gap-2">
+        <div role="status" className="rounded-2xl bg-slate-200 p-3 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200 flex items-center gap-2">
           <Check size={14} />
           <span>{msg}</span>
         </div>
@@ -370,6 +372,9 @@ export default function Cards({ onCardsChanged }: Props) {
             </div>
 
             <form
+              onKeyDown={e => {
+                if (e.key === 'Enter' && (e.repeat || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) e.preventDefault();
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 void save();

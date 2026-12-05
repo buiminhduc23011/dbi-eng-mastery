@@ -30,6 +30,9 @@ export default function Drills({ onDrillComplete }: Props) {
   const [personalOnly, setPersonalOnly] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(() => localStorage.getItem('drills:autoSpeak') !== '0');
   const nextBtnRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => () => stopSpeak(), []);
 
@@ -44,7 +47,8 @@ export default function Drills({ onDrillComplete }: Props) {
 
   useEffect(() => {
     if (result) nextBtnRef.current?.focus();
-  }, [result]);
+    else if (!loading) inputRef.current?.focus();
+  }, [result, current, loading]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,7 +73,9 @@ export default function Drills({ onDrillComplete }: Props) {
   };
 
   const submit = async () => {
-    if (!current || !input.trim()) return;
+    if (!current || !input.trim() || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       const r = await api.post<DrillResult>(`/drills/${current.id}/submit`, { userInput: input });
       setResult(r.data);
@@ -80,6 +86,9 @@ export default function Drills({ onDrillComplete }: Props) {
       onDrillComplete?.();
     } catch {
       setError('Không chấm điểm được — vui lòng thử lại.');
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -223,10 +232,13 @@ export default function Drills({ onDrillComplete }: Props) {
 
           {/* Translation Textarea */}
           <textarea
+            ref={inputRef}
+            aria-label="Bản dịch tiếng Anh của bạn"
+            disabled={submitting}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              if (e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 void submit();
               }
@@ -240,11 +252,11 @@ export default function Drills({ onDrillComplete }: Props) {
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               onClick={submit}
-              disabled={!input.trim()}
+              disabled={!input.trim() || submitting}
               className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/25 transition hover:bg-indigo-700 active:scale-98 disabled:opacity-40"
             >
               <CheckCircle2 size={18} />
-              <span>Chấm điểm</span>
+              <span>{submitting ? 'Đang chấm…' : 'Chấm điểm · Ctrl/⌘ + Enter'}</span>
             </button>
 
             {speechSupported() && (

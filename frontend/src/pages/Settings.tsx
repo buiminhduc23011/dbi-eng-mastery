@@ -104,7 +104,7 @@ export default function Settings() {
       </div>
 
       {msg && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+        <div role="status" className="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300 flex items-center gap-2">
           <Check size={16} />
           <span>{msg}</span>
         </div>
@@ -136,11 +136,12 @@ export default function Settings() {
 
         <div className="mt-3.5 space-y-3">
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="settings-api-key" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
               API Key
             </label>
             <input
               aria-label="Gemini API key"
+              id="settings-api-key"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               type="password"
@@ -151,7 +152,7 @@ export default function Settings() {
 
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              <label htmlFor="settings-model" className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Mô hình AI (Model)
               </label>
               <button
@@ -166,6 +167,7 @@ export default function Settings() {
             </div>
             <select
               aria-label="Mô hình AI"
+              id="settings-model"
               value={currentModel || models[0]?.id || ''}
               onChange={(e) => setValues({ ...values, GeminiModel: e.target.value })}
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold shadow-xs focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800/80"
@@ -201,11 +203,12 @@ export default function Settings() {
         </h3>
 
         <div className="mt-3.5">
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+          <label htmlFor="settings-daily-goal" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
             Số lượt ôn tập chỉ tiêu (Thẻ từ + Câu phản xạ)
           </label>
           <input
             aria-label="Mục tiêu ôn tập mỗi ngày"
+            id="settings-daily-goal"
             value={values.DailyTarget ?? '20'}
             onChange={(e) => setValues({ ...values, DailyTarget: e.target.value })}
             type="number"

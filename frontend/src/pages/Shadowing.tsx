@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, type SentenceDrill, type VocabCard } from '../lib/api';
+import { useRef } from 'react';
+import { useCallback } from 'react';
+import { canUsePracticeShortcut } from '../lib/keyboard';
 import { listenOnce, markWords, speak, speechSupported, stopSpeak, type WordMark } from '../lib/speech';
 import { Volume2, Mic, Turtle, ArrowLeft, ArrowRight, Award, Headphones } from 'lucide-react';
 
@@ -19,6 +22,11 @@ export default function Shadowing() {
   const [rate, setRate] = useState(1.0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const practiceRef = useRef<HTMLDivElement>(null);
+  const changeItem = useCallback((offset: number) => {
+    setIndex(i => items.length ? (i + offset + items.length) % items.length : i);
+    setMarks([]); setTranscript('');
+  }, [items.length]);
 
   useEffect(() => {
     Promise.all([
@@ -54,15 +62,19 @@ export default function Shadowing() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'ArrowRight') setIndex((i) => (items.length ? (i + 1) % items.length : i));
-      else if (e.key === 'ArrowLeft') setIndex((i) => (items.length ? (i - 1 + items.length) % items.length : i));
+      if (listening || !canUsePracticeShortcut(e, practiceRef.current)) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') e.preventDefault();
+      if (e.key === 'ArrowRight') changeItem(1);
+      else if (e.key === 'ArrowLeft') changeItem(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [items.length]);
+  }, [changeItem, listening]);
 
   const item = items[index];
+  useEffect(() => {
+    practiceRef.current?.focus();
+  }, [index, item]);
 
   const record = async () => {
     setListening(true);
@@ -111,7 +123,7 @@ export default function Shadowing() {
 
       {!loading && !item && !error && <div className="study-surface empty-studio"><Headphones size={36} /><h3>Chưa có câu để luyện nói</h3><p>Thêm thẻ có câu ví dụ hoặc lưu một câu trong “Câu của tôi” để bắt đầu.</p></div>}
       {item && (
-        <div className="voice-studio">
+        <div ref={practiceRef} tabIndex={-1} aria-label="Luyện nghe nói. Mũi tên trái, phải để đổi câu" className="voice-studio">
           {/* Sentence Display Card */}
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7 landscape-sm:p-4 text-center shadow-md dark:border-slate-800/80 dark:bg-[#111827]">
             <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300 max-w-full truncate">
@@ -145,7 +157,8 @@ export default function Shadowing() {
             {/* Pagination */}
             <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-xs font-semibold text-slate-400 dark:border-slate-800">
               <button
-                onClick={() => setIndex((i) => (i - 1 + items.length) % items.length)}
+                disabled={listening}
+                onClick={() => changeItem(-1)}
                 className="flex items-center gap-1 rounded-xl px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <ArrowLeft size={14} /> Trước
@@ -154,7 +167,8 @@ export default function Shadowing() {
                 {index + 1} / {items.length}
               </span>
               <button
-                onClick={() => setIndex((i) => (i + 1) % items.length)}
+                disabled={listening}
+                onClick={() => changeItem(1)}
                 className="flex items-center gap-1 rounded-xl px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 Sau <ArrowRight size={14} />

@@ -1,5 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { speak, stopSpeak } from '../lib/speech';
+import { useRef } from 'react';
+import { canUsePracticeShortcut, isPlainKey } from '../lib/keyboard';
 import { extraQuestions, extraDictations, type Question } from '../data/toeic';
 import { practiceExams } from '../data/toeic-exams';
 import { toeicParts, toeicResources } from '../data/toeic-resources';
@@ -28,6 +30,9 @@ export default function Toeic() {
   const [revealed, setRevealed] = useState(false);
   const [started, setStarted] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState(0);
+  const practiceRef = useRef<HTMLDivElement>(null);
+  const answerRef = useRef<HTMLInputElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
   const list: Question[] = mode === 'exam' ? practiceExams[examId - 1].questions : mode === 'mixed' ? mixed : questions.filter(q => q.part === part);
   const q = list[index];
   const d = dictations[index % dictations.length];
@@ -40,7 +45,26 @@ export default function Toeic() {
   const done = mode === 'dictation' ? index >= dictations.length : index >= list.length;
   const questionTitle = mode === 'exam' ? `Đề ${examId} · Part ${q?.part}` : mode === 'mixed' ? `Mini test · Part ${q?.part}` : `Part ${q?.part}`;
 
-  return <div className="toeic-layout">
+  useEffect(() => {
+    if (selected !== null || revealed) nextRef.current?.focus();
+    else if (mode === 'dictation' && !done) answerRef.current?.focus();
+    else practiceRef.current?.focus();
+  }, [index, mode, part, examId, selected, revealed, done]);
+
+  const checkDictation = () => {
+    if (revealed || !text.trim()) return;
+    setRevealed(true);
+    record('Chính tả', normalize(text) === normalize(d.en));
+  };
+
+  return <div className="toeic-layout" onKeyDown={event => {
+    if (done || !canUsePracticeShortcut(event.nativeEvent, practiceRef.current)) return;
+    const choice = Number(event.key) - 1;
+    if (mode !== 'dictation' && selected === null && choice >= 0 && choice < q.options.length) {
+      event.preventDefault();
+      practiceRef.current?.querySelector<HTMLButtonElement>(`[data-choice="${choice}"]`)?.click();
+    }
+  }}>
     <section className="study-surface toeic-practice space-y-4">
       <h2 className="text-xl font-bold">Chọn cách luyện</h2>
       <div className="toeic-tabs">
@@ -57,37 +81,37 @@ export default function Toeic() {
       <p className="text-sm">{questions.length} câu luyện · {practiceExams.length} đề đọc hiểu · {dictations.length} câu nghe chép chính tả.</p>
       <p className="text-sm">Thời gian phiên: {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</p>
 
-      {done ? <div className="space-y-3">
+      {done ? <div ref={practiceRef} tabIndex={-1} className="space-y-3">
         {mode !== 'dictation' && <p>{sessionScore}/{list.length}</p>}
         <p>Đã hoàn thành lượt luyện. Xem kết quả theo dạng bên dưới hoặc luyện lại.</p>
         <button className="quiet-button" onClick={reset}>Luyện lại</button>
-      </div> : mode !== 'dictation' ? <div className="space-y-4">
+      </div> : mode !== 'dictation' ? <div ref={practiceRef} tabIndex={-1} aria-label="Câu hỏi TOEIC" className="space-y-4">
         <p className="font-bold">{questionTitle} · Câu {index + 1}/{list.length}</p>
         {partInfo && <p className="text-sm">{partInfo.vi} — {partInfo.tip}</p>}
         <p>{q.prompt}</p>
         {q.audio && <button className="quiet-button" onClick={() => speak(q.audio!)}>▶ Nghe {selected !== null ? 'lại' : 'câu hỏi'}</button>}
         <div className="toeic-options">
-          {q.options.map((option, i) => <button key={option} disabled={selected !== null} className={`toeic-option ${selected === i ? (i === q.answer ? 'correct' : 'incorrect') : selected !== null && i === q.answer ? 'correct' : ''}`} onClick={() => { setSelected(i); if (i === q.answer) setSessionScore(n => n + 1); record(`Part ${q.part}`, i === q.answer); }}>{q.part === 1 && selected === null ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + i)}. ${option}`}</button>)}
+          {q.options.map((option, i) => <button key={option} data-choice={i} aria-keyshortcuts={String(i + 1)} disabled={selected !== null} className={`toeic-option ${selected === i ? (i === q.answer ? 'correct' : 'incorrect') : selected !== null && i === q.answer ? 'correct' : ''}`} onClick={() => { setSelected(i); if (i === q.answer) setSessionScore(n => n + 1); record(`Part ${q.part}`, i === q.answer); }}><kbd className="em-kbd">{i + 1}</kbd> {q.part === 1 && selected === null ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + i)}. ${option}`}</button>)}
         </div>
         {selected !== null && <div className="toeic-feedback space-y-2" role="status">
           <p className="font-bold">{selected === q.answer ? 'Đúng rồi!' : `Chưa đúng. Đáp án: ${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}`}</p>
           <p>{q.explain}</p>
           <p>{q.vi}</p>
           {q.audio && q.part !== 1 && <p className="text-sm">Nội dung nghe: {q.audio}</p>}
-          <button className="quiet-button" onClick={next}>Câu tiếp theo →</button>
+          <button ref={nextRef} className="quiet-button" onClick={next}>Câu tiếp theo · Enter →</button>
         </div>}
-      </div> : <div className="space-y-3">
+      </div> : <div ref={practiceRef} className="space-y-3">
         <p className="font-bold">Nghe và gõ · Câu {index + 1}/{dictations.length}</p>
         <div className="flex gap-2">
           <button className="quiet-button" onClick={() => speak(d.en)}>▶ Nghe</button>
           <button className="quiet-button" onClick={() => speak(d.en, 0.8)}>▶ Nghe chậm</button>
         </div>
-        <input className="w-full rounded-xl border p-3 dark:bg-slate-900" aria-label="Gõ câu bạn nghe được" value={text} disabled={revealed} onChange={e => setText(e.target.value)} placeholder="Gõ câu tiếng Anh bạn nghe được…" />
-        {!revealed ? <button className="quiet-button" disabled={!text.trim()} onClick={() => { setRevealed(true); record('Chính tả', normalize(text) === normalize(d.en)); }}>Kiểm tra</button> : <div className="space-y-2" role="status">
+        <input ref={answerRef} onKeyDown={e => { if (e.key === 'Enter' && isPlainKey(e.nativeEvent)) { e.preventDefault(); checkDictation(); } }} className="w-full rounded-xl border p-3 dark:bg-slate-900" aria-label="Gõ câu bạn nghe được" value={text} disabled={revealed} onChange={e => setText(e.target.value)} placeholder="Gõ câu tiếng Anh bạn nghe được…" />
+        {!revealed ? <button className="quiet-button" disabled={!text.trim()} onClick={checkDictation}>Kiểm tra · Enter</button> : <div className="space-y-2" role="status">
           <p>{normalize(text) === normalize(d.en) ? 'Đúng rồi!' : 'Hãy so sánh từng từ:'}</p>
           <p>Đáp án: <b>{d.en}</b></p>
           <p>{d.vi}</p>
-          <button className="quiet-button" onClick={next}>Câu tiếp theo →</button>
+          <button ref={nextRef} className="quiet-button" onClick={next}>Câu tiếp theo · Enter →</button>
         </div>}
       </div>}
     </section>

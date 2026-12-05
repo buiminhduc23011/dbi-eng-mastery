@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type VocabCard } from '../lib/api';
 import { speak, stopSpeak } from '../lib/speech';
+import { canUsePracticeShortcut, isPlainKey } from '../lib/keyboard';
 import { Volume2, VolumeX, ArrowRight, Keyboard, Trophy, CheckCircle2, XCircle, Lightbulb, RotateCcw } from 'lucide-react';
 
 interface TypingResult {
@@ -60,6 +61,11 @@ export default function Typing({ onWordMastered }: Props) {
   const [autoSpeak, setAutoSpeak] = useState(() => localStorage.getItem('typing:autoSpeak') !== '0');
   const nextBtnRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const practiceRef = useRef<HTMLDivElement>(null);
+  const ratingRef = useRef<HTMLDivElement>(null);
+  const retryBtnRef = useRef<HTMLButtonElement>(null);
+  const rememberedBtnRef = useRef<HTMLButtonElement>(null);
+  const loadingRef = useRef(false);
   // Hàng chờ trong phiên: từ gõ sai chưa được hỏi lại ngay (tránh chép đáp án trên màn hình).
   const delayedRef = useRef<DelayedCard[]>([]);
 
@@ -83,9 +89,11 @@ export default function Typing({ onWordMastered }: Props) {
 
   // Auto focus: đang gõ thì vào ô nhập, có kết quả thì vào "Từ tiếp theo".
   useEffect(() => {
-    if (!result) inputRef.current?.focus();
+    if (loading) return;
+    if (reverse && revealed) ratingRef.current?.focus();
+    else if (!result) inputRef.current?.focus();
     else nextBtnRef.current?.focus();
-  }, [result]);
+  }, [result, revealed, reverse, loading, card]);
 
   const loadMistakesCount = useCallback(async (cat: string) => {
     try {
@@ -98,7 +106,8 @@ export default function Typing({ onWordMastered }: Props) {
   }, []);
 
   const loadNext = useCallback(async (cat: string, m: TypingMode) => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || loadingRef.current) return;
+    loadingRef.current = true;
     setSubmitError('');
     setLoading(true);
     setEmpty('');
@@ -167,6 +176,7 @@ export default function Typing({ onWordMastered }: Props) {
           : 'Chưa có từ nào ở trạng thái Learning/Review trong danh sách. Hãy vào Ôn tập trước để mở khóa chế độ gõ từ!',
       );
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   }, []);
@@ -218,9 +228,18 @@ export default function Typing({ onWordMastered }: Props) {
   // Khi đang gõ (chưa có result) thì không chặn phím R để vẫn gõ chữ "r" bình thường.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (loading || submitting || !canUsePracticeShortcut(e, practiceRef.current)) return;
+      if (reverse && revealed) {
+        if (e.key === '1' || e.key === '2') {
+          e.preventDefault();
+          (e.key === '1' ? retryBtnRef : rememberedBtnRef).current?.click();
+        } else if (e.key.toLowerCase() === 'r' && card) {
+          e.preventDefault();
+          speak(card.term);
+        }
+        return;
+      }
       if (!result) return;
-      const target = e.target as HTMLElement | null;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
 
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
@@ -234,7 +253,7 @@ export default function Typing({ onWordMastered }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [result, category, mode, loadNext]);
+  }, [result, category, mode, loadNext, loading, submitting, reverse, revealed, card]);
 
   const streakDots = (streak: number, required = 5) => (
     <div className="flex items-center gap-1.5">
@@ -283,7 +302,7 @@ export default function Typing({ onWordMastered }: Props) {
       <div className="practice-toolbar flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <select
-            disabled={submitting}
+            disabled={submitting || loading}
             aria-label="Chủ đề luyện gõ"
             value={category}
             onChange={(e) => {
@@ -304,7 +323,7 @@ export default function Typing({ onWordMastered }: Props) {
 
           <div className="flex rounded-xl bg-slate-200/80 p-0.5 dark:bg-slate-800/80 shadow-inner">
             <button
-              disabled={submitting}
+              disabled={submitting || loading}
               onClick={() => {
                 setMode('all');
                 clearDelayed();
@@ -319,7 +338,7 @@ export default function Typing({ onWordMastered }: Props) {
               Ngẫu nhiên
             </button>
             <button
-              disabled={submitting}
+              disabled={submitting || loading}
               onClick={() => {
                 setMode('mistakes');
                 clearDelayed();
@@ -356,7 +375,7 @@ export default function Typing({ onWordMastered }: Props) {
           </button>
 
           <button
-            disabled={submitting}
+            disabled={submitting || loading}
             onClick={() => loadNext(category, mode)}
             className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-300"
           >
@@ -397,7 +416,7 @@ export default function Typing({ onWordMastered }: Props) {
 
       {/* Word Card */}
       {card && !empty && !loading && (
-        <div className="typing-canvas rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 landscape-sm:p-4 shadow-md dark:border-slate-800/80 dark:bg-[#111827]">
+        <div ref={practiceRef} className="typing-canvas rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 landscape-sm:p-4 shadow-md dark:border-slate-800/80 dark:bg-[#111827]">
           {/* Card Header & Streak Progress */}
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
@@ -431,29 +450,29 @@ export default function Typing({ onWordMastered }: Props) {
 
           {/* Input & Check */}
           {reverse && revealed ? (
-            <div className="mt-6 space-y-3 rounded-2xl bg-indigo-50 p-5 dark:bg-slate-800">
+            <div ref={ratingRef} tabIndex={-1} role="group" aria-label="Tự đánh giá: 1 chưa nhớ, 2 đúng ý, R nghe lại" className="mt-6 space-y-3 rounded-2xl bg-indigo-50 p-5 dark:bg-slate-800">
               <p>Đáp án của bạn: <b>{input}</b></p>
               <p>Nghĩa tham khảo: <b>{card.meaningVi}</b></p>
-              <p className="text-sm">Bạn diễn đạt khác nhưng đúng ý. Hãy tự đánh giá câu trả lời.</p>
+              <p className="text-sm">So sánh với nghĩa tham khảo và tự đánh giá câu trả lời.</p>
               <div className="flex gap-2">
-                <button className="flex-1 rounded-xl bg-rose-600 p-3 text-white" onClick={() => { reverseRetry.current.push(card.id); void loadNext(category, mode); }}>Chưa nhớ · ôn lại</button>
-                <button className="flex-1 rounded-xl bg-emerald-600 p-3 text-white" onClick={() => void loadNext(category, mode)}>Đúng ý · tiếp tục</button>
+                <button ref={retryBtnRef} aria-keyshortcuts="1" className="flex-1 rounded-xl bg-rose-600 p-3 text-white" onClick={() => { if (loadingRef.current) return; reverseRetry.current.push(card.id); void loadNext(category, mode); }}><kbd>1</kbd> · Chưa nhớ · ôn lại</button>
+                <button ref={rememberedBtnRef} aria-keyshortcuts="2" className="flex-1 rounded-xl bg-emerald-600 p-3 text-white" onClick={() => void loadNext(category, mode)}><kbd>2</kbd> · Đúng ý · tiếp tục</button>
               </div>
-              <p className="text-xs">Lượt này không thay đổi cấp độ gõ tiếng Anh.</p>
+              <p className="text-xs">R · Nghe lại. Lượt này không thay đổi cấp độ gõ tiếng Anh.</p>
             </div>
           ) : !result ? (
             <div className="mt-6 landscape-sm:mt-3 space-y-3 landscape-sm:space-y-2">
               <input
                 ref={inputRef}
-                aria-label="Từ hoặc cụm tiếng Anh"
+                aria-label={reverse ? 'Nghĩa tiếng Việt' : 'Từ hoặc cụm tiếng Anh'}
                 disabled={submitting}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') void check();
+                  if (e.key === 'Enter' && isPlainKey(e.nativeEvent)) { e.preventDefault(); void check(); }
                 }}
                 autoFocus
-                placeholder="Gõ từ hoặc cụm tiếng Anh tương ứng…"
+                placeholder={reverse ? 'Gõ nghĩa tiếng Việt theo cách hiểu của bạn…' : 'Gõ từ hoặc cụm tiếng Anh tương ứng…'}
                 className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 landscape-sm:py-2 text-center text-lg sm:text-xl landscape-sm:text-base font-bold shadow-sm focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
               />
               <button
@@ -461,7 +480,7 @@ export default function Typing({ onWordMastered }: Props) {
                 disabled={!input.trim() || submitting}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 landscape-sm:py-2 text-sm font-bold text-white shadow-md shadow-indigo-600/25 transition hover:bg-indigo-700 active:scale-98 disabled:opacity-40"
               >
-                <span>{submitting ? 'Đang chấm…' : 'Chấm điểm (Enter)'}</span>
+                <span>{submitting ? 'Đang chấm…' : reverse ? 'Xem nghĩa tham khảo (Enter)' : 'Chấm điểm (Enter)'}</span>
               </button>
               {submitError && <p role="alert" className="learning-error">{submitError}</p>}
             </div>

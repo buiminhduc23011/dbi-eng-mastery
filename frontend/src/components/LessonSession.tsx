@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Ear, Lightbulb, Mic, RotateCcw, Volume2 } from 'lucide-react';
 import { buildSession, gradeAnswer, type Lesson, type Phrase } from '../lib/learning';
 import { listenOnce, speak, speechSupported, stopSpeak } from '../lib/speech';
+import { canUsePracticeShortcut, isPlainKey } from '../lib/keyboard';
 
 interface Props {
   lesson: Lesson;
@@ -29,6 +30,17 @@ export default function LessonSession({ lesson, reviews = [], onExit, onComplete
   const [saved, setSaved] = useState(false);
   const mounted = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
+  const sessionRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const wordBankRef = useRef<HTMLDivElement>(null);
+  const moveWordFocus = useRef(false);
+  useEffect(() => {
+    if (!moveWordFocus.current) return;
+    moveWordFocus.current = false;
+    (wordBankRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?? sessionRef.current?.querySelector<HTMLButtonElement>('[data-check-order]'))?.focus();
+  }, [picked]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; stopSpeak(); }; }, []);
   useEffect(() => {
     if (saved) return;
@@ -40,7 +52,8 @@ export default function LessonSession({ lesson, reviews = [], onExit, onComplete
     window.addEventListener('engmastery:navigate', beforeNavigate);
     return () => { window.removeEventListener('beforeunload', beforeUnload); window.removeEventListener('engmastery:navigate', beforeNavigate); };
   }, [saved]);
-  useEffect(() => { heading.current?.focus(); }, [index]);
+  useEffect(() => { (inputRef.current ?? heading.current)?.focus(); }, [index]);
+  useEffect(() => { if (feedback?.accepted) continueRef.current?.focus(); }, [feedback?.accepted]);
   const step = steps[index];
   const finished = index >= steps.length;
   const words = step?.phrase.en.replace(/[.?!,]/g, '').split(/\s+/).filter(Boolean) ?? [];
@@ -55,7 +68,7 @@ export default function LessonSession({ lesson, reviews = [], onExit, onComplete
   useEffect(() => {
     if (!feedback?.accepted) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || event.repeat || event.isComposing) return;
+      if (event.key !== 'Enter' || !canUsePracticeShortcut(event, sessionRef.current)) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.closest('button, a, textarea, select, [contenteditable="true"]') || (target instanceof HTMLInputElement && !target.disabled))) return;
       event.preventDefault();
@@ -86,7 +99,12 @@ export default function LessonSession({ lesson, reviews = [], onExit, onComplete
     finally { if (mounted.current) setSaving(false); }
   };
 
-  return <div className="lesson-session">
+  return <div ref={sessionRef} className="lesson-session" onKeyDown={event => {
+    if (finished || step.kind !== 'choose' || feedback?.accepted || !canUsePracticeShortcut(event.nativeEvent, sessionRef.current)) return;
+    const choice = Number(event.key) - 1;
+    const option = step.options?.[choice];
+    if (option !== undefined) { event.preventDefault(); setInput(option); check(option); }
+  }}>
     <div className="session-top"><button className="quiet-button" onClick={() => {
       if (saved || window.confirm('Rời bài học? Tiến độ buổi này chưa lưu sẽ mất; dữ liệu học cũ vẫn giữ nguyên.')) onExit();
     }}><ArrowLeft size={18} /> {exitLabel}</button><span>{finished ? 'Tổng kết buổi học' : `${index + 1} / ${steps.length} bước`}</span></div>
@@ -116,13 +134,13 @@ export default function LessonSession({ lesson, reviews = [], onExit, onComplete
         {error && <p className="learning-error" role="alert">{error}</p>}
       </> : <>
         <div className="exercise-prompt" lang={step.kind === 'choose' || step.kind === 'cloze' ? 'en' : 'vi'}>{step.kind === 'choose' ? step.phrase.en : step.kind === 'cloze' ? step.phrase.blank : step.phrase.vi}</div>
-        {step.kind === 'choose' ? <div className="answer-options">{step.options?.map(option => <button key={option} className={`answer-option ${input === option ? 'selected' : ''}`} disabled={!!feedback?.accepted} onClick={() => { setInput(option); check(option); }}>{option}{input === option && feedback?.accepted && <Check size={18} />}</button>)}</div>
+        {step.kind === 'choose' ? <div className="answer-options">{step.options?.map((option, i) => <button key={option} aria-keyshortcuts={String(i + 1)} className={`answer-option ${input === option ? 'selected' : ''}`} disabled={!!feedback?.accepted} onClick={() => { setInput(option); check(option); }}><kbd className="em-kbd">{i + 1}</kbd> {option}{input === option && feedback?.accepted && <Check size={18} />}</button>)}</div>
           : step.kind === 'order' ? <>
-            <div className="word-answer" aria-label="Câu bạn đang ghép" aria-live="polite">{picked.length ? picked.map((tile, i) => <button className="word-tile" key={tile} disabled={!!feedback?.accepted} onClick={() => { setPicked(items => items.filter((_, n) => n !== i)); setFeedback(null); }}>{tiles[tile]}</button>) : <span>Bấm các từ bên dưới để ghép câu…</span>}</div>
-            <div className="word-bank">{tiles.map((word, i) => <button key={i} className="word-tile" disabled={picked.includes(i) || !!feedback?.accepted} onClick={() => { setPicked(items => [...items, i]); setFeedback(null); }}>{word}</button>)}</div>
+            <div className="word-answer" aria-label="Câu bạn đang ghép" aria-live="polite">{picked.length ? picked.map((tile, i) => <button className="word-tile" key={tile} disabled={!!feedback?.accepted} onClick={() => { moveWordFocus.current = true; setPicked(items => items.filter((_, n) => n !== i)); setFeedback(null); }}>{tiles[tile]}</button>) : <span>Tab đến một từ, Enter để thêm vào câu.</span>}</div>
+            <div ref={wordBankRef} className="word-bank">{tiles.map((word, i) => <button key={i} className="word-tile" disabled={picked.includes(i) || !!feedback?.accepted} onClick={() => { moveWordFocus.current = true; setPicked(items => [...items, i]); setFeedback(null); }}>{word}</button>)}</div>
           </> : <form onSubmit={e => { e.preventDefault(); check(); }}>
             <label className="input-label" htmlFor="lesson-answer">{step.kind === 'cloze' ? 'Từ còn thiếu' : 'Câu trả lời của bạn'}</label>
-            <input id="lesson-answer" className="learning-input" value={input} onChange={e => { setInput(e.target.value); setFeedback(null); }} placeholder={step.kind === 'cloze' ? 'Nhập một từ…' : 'Không cần hoàn hảo. Cứ thử nhé…'} autoComplete="off" spellCheck={false} disabled={!!feedback?.accepted} />
+            <input ref={inputRef} onKeyDown={e => { if (e.key === 'Enter' && !isPlainKey(e.nativeEvent)) e.preventDefault(); }} id="lesson-answer" className="learning-input" value={input} onChange={e => { setInput(e.target.value); setFeedback(null); }} placeholder={step.kind === 'cloze' ? 'Nhập một từ…' : 'Không cần hoàn hảo. Cứ thử nhé…'} autoComplete="off" spellCheck={false} disabled={!!feedback?.accepted} />
           </form>}
       </>}
       {step.kind !== 'speak' && <button className="hint-button" onClick={() => setHint(true)}><Lightbulb size={17} />{step.kind === 'teach' ? 'Mình chưa hiểu' : 'Cho mình gợi ý'}</button>}
@@ -130,8 +148,8 @@ export default function LessonSession({ lesson, reviews = [], onExit, onComplete
       {feedback && <div className={`learning-feedback ${feedback.accepted ? 'success' : 'retry'}`} role="status"><strong>{feedback.accepted ? 'Tốt lắm.' : 'Mình thử lại nhé.'}</strong><p>{feedback.message}</p>{!feedback.accepted && <p>{step.phrase.note}</p>}</div>}
       <div className="exercise-footer"><span>Không tính giờ. Không mất điểm khi thử lại.</span>
         {step.kind === 'teach' || step.kind === 'speak' || feedback?.accepted
-          ? <button className="primary-button" disabled={listening} onClick={next}>{step.kind === 'teach' ? 'Hiểu rồi, thử nhé' : step.kind === 'speak' ? (heard ? 'Tiếp tục' : 'Đã tự đọc / Bỏ qua') : feedback?.accepted ? 'Tiếp tục (Enter)' : 'Tiếp tục'}<ArrowRight size={18} /></button>
-          : <div className="button-row">{feedback && !feedback.accepted && <button className="quiet-button" onClick={() => { setInput(''); setPicked([]); setFeedback(null); }}><RotateCcw size={16} /> Thử lại</button>}{step.kind !== 'choose' && <button className="primary-button" disabled={step.kind === 'order' ? !picked.length : !input.trim()} onClick={() => check(step.kind === 'order' ? picked.map(i => tiles[i]).join(' ') : input)}>Kiểm tra <Check size={18} /></button>}{hint && <button className="quiet-button" onClick={next}>Đã xem mẫu, luyện tiếp <ArrowRight size={16} /></button>}</div>}
+          ? <button ref={continueRef} className="primary-button" disabled={listening} onClick={next}>{step.kind === 'teach' ? 'Hiểu rồi, thử nhé' : step.kind === 'speak' ? (heard ? 'Tiếp tục' : 'Đã tự đọc / Bỏ qua') : feedback?.accepted ? 'Tiếp tục (Enter)' : 'Tiếp tục'}<ArrowRight size={18} /></button>
+          : <div className="button-row">{feedback && !feedback.accepted && <button className="quiet-button" onClick={() => { moveWordFocus.current = step.kind === 'order'; setInput(''); setPicked([]); setFeedback(null); inputRef.current?.focus(); }}><RotateCcw size={16} /> Thử lại</button>}{step.kind !== 'choose' && <button data-check-order={step.kind === 'order' ? '' : undefined} className="primary-button" disabled={step.kind === 'order' ? !picked.length : !input.trim()} onClick={() => check(step.kind === 'order' ? picked.map(i => tiles[i]).join(' ') : input)}>Kiểm tra <Check size={18} /></button>}{hint && <button className="quiet-button" onClick={next}>Đã xem mẫu, luyện tiếp <ArrowRight size={16} /></button>}</div>}
       </div>
     </section>}
   </div>;
