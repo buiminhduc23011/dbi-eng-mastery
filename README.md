@@ -119,4 +119,4 @@ The API integration script creates isolated temporary SQLite databases on port `
 
 ---
 
-Built with .NET, React, TypeScript, Tailwind CSS, and SQLite/SQL Server by **DBI** · [dbivn.com](https://dbivn.com)
+<p align="center"><img src="docs/images/dbi-logo.png" alt="DBI" height="36"> <strong>DBI</strong> · <a href="https://dbivn.com">dbivn.com</a></p>
