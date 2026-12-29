@@ -1,11 +1,3 @@
-<p align="center">
-  <img src="docs/images/hero.svg" alt="dbi-eng-mastery" width="100%">
-</p>
-
-<p align="center"><img alt=".NET" src="https://img.shields.io/badge/.NET-512BD4?style=for-the-badge&logo=dotnet&logoColor=white"> <img alt="React" src="https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=white"> <img alt="SQLite · SQL Server" src="https://img.shields.io/badge/SQLite%20·%20SQL%20Server-0B1F4B?style=for-the-badge"> <img alt="Docker · systemd" src="https://img.shields.io/badge/Docker%20·%20systemd-2496ED?style=for-the-badge&logo=docker&logoColor=white"></p>
-
----
-
 # EngMastery
 
 **A self-hosted English learning studio for Vietnamese-speaking engineers: spaced repetition, technical vocabulary, speaking and writing practice — with AI only when you ask for it.**
